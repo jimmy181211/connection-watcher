@@ -10,7 +10,8 @@ Existing source and runtime settings are not cleanup targets. Build failures sto
 [CmdletBinding()]
 param(
     [string]$DotnetPath = "dotnet",
-    [string]$InnoCompilerPath = ""
+    [string]$InnoCompilerPath = "",
+    [string]$TestRuntimePath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -101,15 +102,20 @@ Write-Host "[1/7] Building the solution"
 if ($LASTEXITCODE -ne 0) { throw "Solution build failed." }
 
 Write-Host "[2/7] Running functional tests"
-& $DotnetPath run --project $testProject --configuration Release --no-build
+# A build SDK can be newer than the installed runtime required by the test fixtures.
+if ([string]::IsNullOrWhiteSpace($TestRuntimePath)) { $TestRuntimePath = $DotnetPath }
+$functionalAssembly = Join-Path (Split-Path -Parent $testProject) `
+    "bin/Release/net8.0/ConnectionWatcher.Tests.dll"
+& $TestRuntimePath $functionalAssembly
 if ($LASTEXITCODE -ne 0) { throw "Functional tests failed." }
 
 Write-Host "[3/7] Running multilingual UI tests"
 $uiOutput = Join-Path ([System.IO.Path]::GetTempPath()) `
     ("ConnectionWatcherUi-" + [guid]::NewGuid().ToString("N"))
 try {
-    & $DotnetPath run --project $uiTestProject --configuration Release `
-        --no-build -- $uiOutput
+    $uiAssembly = Join-Path (Split-Path -Parent $uiTestProject) `
+        "bin/Release/net8.0-windows/ConnectionWatcher.UiSmoke.dll"
+    & $TestRuntimePath $uiAssembly $uiOutput
     if ($LASTEXITCODE -ne 0) { throw "UI tests failed." }
 }
 finally {
