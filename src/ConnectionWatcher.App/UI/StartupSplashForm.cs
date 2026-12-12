@@ -1,7 +1,12 @@
+// Windows interface responsibilities for startup splash form.
 using ConnectionWatcher.App.Localization;
 
 namespace ConnectionWatcher.App.UI;
 
+/// <summary>
+/// Present localized startup status while initialization is
+/// underway.
+/// </summary>
 public sealed class StartupSplashForm : Form
 {
     private readonly IReadOnlyList<string> _messages;
@@ -11,16 +16,16 @@ public sealed class StartupSplashForm : Form
         AutoSize = false,
         TextAlign = ContentAlignment.MiddleCenter,
         ForeColor = Color.FromArgb(74, 85, 104),
-        Dock = DockStyle.Fill
+        Dock = DockStyle.Fill,
     };
-    private readonly System.Windows.Forms.Timer _messageTimer = new()
-    {
-        Interval = 2300
-    };
+    private readonly System.Windows.Forms.Timer _messageTimer = new() { Interval = 2300 };
     private int _messageIndex;
     private readonly Icon _icon;
     private readonly Bitmap _iconBitmap;
 
+    /// <summary>
+    /// Initialize startup splash form.
+    /// </summary>
     public StartupSplashForm(StartupPresentation presentation, string language)
     {
         _messages = presentation.Messages;
@@ -44,20 +49,20 @@ public sealed class StartupSplashForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(210, 220, 232),
-            Padding = new Padding(1)
+            Padding = new Padding(1),
         };
         Panel surface = new()
         {
             Dock = DockStyle.Fill,
             BackColor = BackColor,
-            Padding = new Padding(44, 20, 44, 20)
+            Padding = new Padding(44, 20, 44, 20),
         };
         TableLayoutPanel layout = new()
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 5,
-            BackColor = BackColor
+            BackColor = BackColor,
         };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
@@ -70,7 +75,7 @@ public sealed class StartupSplashForm : Form
             Name = "StartupLogo",
             Image = _iconBitmap,
             SizeMode = PictureBoxSizeMode.CenterImage,
-            Dock = DockStyle.Fill
+            Dock = DockStyle.Fill,
         };
         Label brand = new()
         {
@@ -79,7 +84,7 @@ public sealed class StartupSplashForm : Form
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
             ForeColor = Color.FromArgb(17, 43, 73),
-            Font = new Font(FontFamily(language), 22F, FontStyle.Bold)
+            Font = new Font(FontFamily(language), 22F, FontStyle.Bold),
         };
         Label tagline = new()
         {
@@ -88,7 +93,7 @@ public sealed class StartupSplashForm : Form
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
             ForeColor = Color.FromArgb(45, 111, 157),
-            Font = new Font(FontFamily(language), 10.5F, FontStyle.Regular)
+            Font = new Font(FontFamily(language), 10.5F, FontStyle.Regular),
         };
         _message.Font = new Font(FontFamily(language), 10F, FontStyle.Regular);
         _message.Text = _messages.FirstOrDefault() ?? string.Empty;
@@ -99,7 +104,7 @@ public sealed class StartupSplashForm : Form
             Height = 7,
             Margin = new Padding(42, 1, 42, 1),
             Style = ProgressBarStyle.Marquee,
-            MarqueeAnimationSpeed = 28
+            MarqueeAnimationSpeed = 28,
         };
 
         layout.Controls.Add(logo, 0, 0);
@@ -111,15 +116,23 @@ public sealed class StartupSplashForm : Form
         border.Controls.Add(surface);
         Controls.Add(border);
 
-        _messageTimer.Tick += (_, _) => ShowNextMessage();
+        _messageTimer.Tick +=
+            // Handle the event by calling show next message.
+            (_, _) => ShowNextMessage();
         _messageTimer.Start();
     }
 
+    /// <summary>
+    /// Font family.
+    /// </summary>
     private static string FontFamily(string language) =>
         language.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
             ? "Microsoft YaHei UI"
             : "Segoe UI";
 
+    /// <summary>
+    /// Show next message.
+    /// </summary>
     private void ShowNextMessage()
     {
         if (_messages.Count == 0)
@@ -131,6 +144,9 @@ public sealed class StartupSplashForm : Form
         _message.Text = _messages[_messageIndex];
     }
 
+    /// <summary>
+    /// Release the resources owned by this instance.
+    /// </summary>
     protected override void Dispose(bool disposing)
     {
         if (disposing)

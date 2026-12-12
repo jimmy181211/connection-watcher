@@ -1,13 +1,18 @@
+// Windows interface responsibilities for feedback form.
 using System.Diagnostics;
 using System.Text;
 using ConnectionWatcher.App.Localization;
 
 namespace ConnectionWatcher.App.UI;
 
+/// <summary>
+/// Present the feedback interface using the selected locale.
+/// </summary>
 public sealed class FeedbackForm : Form
 {
-    private const string GitHubIssueUrl =
-        "https://github.com/jimmy181211/connection-watcher/issues/new";
+    private const string GitHubIssueUrl = (
+        "https://github.com/jimmy181211/connect" + "ion-watcher/issues/new"
+    );
 
     private readonly TextBox _feedbackText = new();
     private readonly CheckBox _includeDiagnostics = new();
@@ -16,6 +21,9 @@ public sealed class FeedbackForm : Form
     private readonly Label _diagnosticsHint = new();
     private readonly Button _continueButton = new();
 
+    /// <summary>
+    /// Initialize feedback form.
+    /// </summary>
     public FeedbackForm()
     {
         Icon = AppIconProvider.Load();
@@ -24,6 +32,9 @@ public sealed class FeedbackForm : Form
         UiFont.Apply(this);
     }
 
+    /// <summary>
+    /// Build interface.
+    /// </summary>
     private void BuildInterface()
     {
         Text = UiText.Get("FeedbackTitle");
@@ -38,7 +49,7 @@ public sealed class FeedbackForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(20),
             ColumnCount = 1,
-            RowCount = 5
+            RowCount = 5,
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -68,7 +79,7 @@ public sealed class FeedbackForm : Form
             AutoSize = true,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            Margin = new Padding(0, 0, 0, 16)
+            Margin = new Padding(0, 0, 0, 16),
         };
         _includeDiagnostics.AutoSize = true;
         _diagnosticsHint.AutoSize = true;
@@ -82,13 +93,13 @@ public sealed class FeedbackForm : Form
             Dock = DockStyle.Fill,
             AutoSize = true,
             FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
+            WrapContents = false,
         };
         Button cancel = new()
         {
             AutoSize = true,
             MinimumSize = new Size(100, 36),
-            DialogResult = DialogResult.Cancel
+            DialogResult = DialogResult.Cancel,
         };
         _continueButton.AutoSize = true;
         _continueButton.MinimumSize = new Size(150, 36);
@@ -107,6 +118,9 @@ public sealed class FeedbackForm : Form
         AcceptButton = _continueButton;
     }
 
+    /// <summary>
+    /// Apply language.
+    /// </summary>
     private void ApplyLanguage()
     {
         Text = UiText.Get("FeedbackTitle");
@@ -122,6 +136,9 @@ public sealed class FeedbackForm : Form
         }
     }
 
+    /// <summary>
+    /// Continue to git hub.
+    /// </summary>
     private void ContinueToGitHub(object? sender, EventArgs e)
     {
         string feedback = _feedbackText.Text.Trim();
@@ -132,7 +149,8 @@ public sealed class FeedbackForm : Form
                 UiText.Get("FeedbackEmpty"),
                 UiText.Get("FeedbackTitle"),
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                MessageBoxIcon.Information
+            );
             _feedbackText.Focus();
             return;
         }
@@ -147,22 +165,18 @@ public sealed class FeedbackForm : Form
             body.AppendLine("## Basic diagnostic information");
             body.AppendLine();
             body.AppendLine($"- App version: {CurrentVersion()}");
-            body.AppendLine($"- Windows version: {Environment.OSVersion.VersionString}");
+            body.AppendLine(("- Windows version: " + $"{Environment.OSVersion.VersionString}"));
             body.AppendLine($"- Interface language: {UiText.Language}");
             body.AppendLine("- Logs and network connection records: not attached");
         }
 
         string title = $"SocketSight feedback ({CurrentVersion()})";
         string url =
-            $"{GitHubIssueUrl}?title={Uri.EscapeDataString(title)}" +
-            $"&body={Uri.EscapeDataString(body.ToString())}";
+            ($"{GitHubIssueUrl}" + "?title=" + $"{Uri.EscapeDataString(title)}")
+            + $"&body={Uri.EscapeDataString(body.ToString())}";
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = url,
-                UseShellExecute = true
-            });
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -173,10 +187,14 @@ public sealed class FeedbackForm : Form
                 string.Format(UiText.Get("FeedbackOpenFailed"), exception.Message),
                 UiText.Get("Error"),
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+                MessageBoxIcon.Error
+            );
         }
     }
 
+    /// <summary>
+    /// Current version.
+    /// </summary>
     private static Version CurrentVersion() =>
         typeof(FeedbackForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
 }

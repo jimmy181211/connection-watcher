@@ -1,7 +1,12 @@
+// Windows application support for connection event.
 using System.Net.NetworkInformation;
 
 namespace ConnectionWatcher.Core.Models;
 
+/// <summary>
+/// Retain one detected connection and its observed lifetime, matched
+/// rules and attribution.
+/// </summary>
 public sealed class ConnectionEvent
 {
     public Guid EventId { get; init; } = Guid.NewGuid();
@@ -30,12 +35,13 @@ public sealed class ConnectionEvent
         Array.Empty<WindowsServiceSnapshot>();
 
     public string ApplicationDisplayName =>
-        string.IsNullOrWhiteSpace(ProcessProductName)
-            ? ProcessName
-            : ProcessProductName;
+        string.IsNullOrWhiteSpace(ProcessProductName) ? ProcessName : ProcessProductName;
 
     public bool IsActive => EndedAt is null;
 
+    /// <summary>
+    /// Get observed duration.
+    /// </summary>
     public TimeSpan? GetObservedDuration(DateTimeOffset now)
     {
         if (!DurationKnown)
@@ -48,6 +54,9 @@ public sealed class ConnectionEvent
         return duration < TimeSpan.Zero ? TimeSpan.Zero : duration;
     }
 
+    /// <summary>
+    /// Mark historical inactive.
+    /// </summary>
     public void MarkHistoricalInactive()
     {
         if (!IsActive)
@@ -64,6 +73,9 @@ public sealed class ConnectionEvent
         DurationKnown = false;
     }
 
+    /// <summary>
+    /// Mark seen.
+    /// </summary>
     internal void MarkSeen(DateTimeOffset seenAt)
     {
         if (IsActive && seenAt > LastSeenAt)
@@ -72,6 +84,9 @@ public sealed class ConnectionEvent
         }
     }
 
+    /// <summary>
+    /// Complete.
+    /// </summary>
     internal void Complete()
     {
         if (!IsActive)
@@ -87,6 +102,9 @@ public sealed class ConnectionEvent
         EndedAt = LastSeenAt;
     }
 
+    /// <summary>
+    /// Apply process context.
+    /// </summary>
     internal void ApplyProcessContext(ProcessContext context)
     {
         ProcessName = context.Owner.ProcessName;
@@ -98,23 +116,53 @@ public sealed class ConnectionEvent
         RelatedServices = context.RelatedServices;
     }
 
+    /// <summary>
+    /// Create.
+    /// </summary>
     public static ConnectionEvent Create(
         DateTimeOffset detectedAt,
         TcpConnectionInfo connection,
-        IReadOnlyList<MonitoringRule> rules)
+        IReadOnlyList<MonitoringRule> rules
+    )
     {
-        MatchAction action = rules.Max(rule => rule.Action);
-        int repeatMinutes = action == MatchAction.PopupAlert
-            ? rules.Where(rule => rule.Action == MatchAction.PopupAlert)
-                .Min(rule => rule.RepeatAlertMinutes)
-            : 5;
+        MatchAction action = rules.Max(
+            // Return rule.Action for this callback.
+            rule =>
+            rule.Action
+        );
+        int repeatMinutes =
+            action == MatchAction.PopupAlert
+                ? rules
+                    .Where(
+                        // Match entries using rule.Action == MatchAction.PopupAlert.
+                        rule =>
+                        rule.Action == MatchAction.PopupAlert
+                    )
+                    .Min(
+                        // Return rule.RepeatAlertMinutes for this callback.
+                        rule =>
+                        rule.RepeatAlertMinutes
+                    )
+                : 5;
 
         return new ConnectionEvent
         {
             DetectedAt = detectedAt,
             LastSeenAt = detectedAt,
-            RuleIds = rules.Select(rule => rule.Id).ToArray(),
-            RuleNames = rules.Select(rule => rule.Name).ToArray(),
+            RuleIds = rules
+                .Select(
+                    // Project each entry to rule.Id.
+                    rule =>
+                    rule.Id
+                )
+                .ToArray(),
+            RuleNames = rules
+                .Select(
+                    // Project each entry to rule.Name.
+                    rule =>
+                    rule.Name
+                )
+                .ToArray(),
             Action = action,
             RepeatAlertMinutes = repeatMinutes,
             LocalAddress = connection.LocalAddress.ToString(),
@@ -124,7 +172,7 @@ public sealed class ConnectionEvent
             State = connection.State,
             ProcessId = connection.ProcessId,
             ProcessName = connection.ProcessName,
-            ProcessPath = connection.ProcessPath
+            ProcessPath = connection.ProcessPath,
         };
     }
 }

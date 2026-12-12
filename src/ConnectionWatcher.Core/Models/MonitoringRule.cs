@@ -1,18 +1,23 @@
+// Windows application support for monitoring rule.
 namespace ConnectionWatcher.Core.Models;
 
 public enum MonitoringRuleType
 {
     TcpConnection,
-    LocalListener
+    LocalListener,
 }
 
 public enum MatchAction
 {
     SilentLog,
     TrayNotice,
-    PopupAlert
+    PopupAlert,
 }
 
+/// <summary>
+/// Describe an endpoint/process match and the alert action selected
+/// by the user.
+/// </summary>
 public sealed class MonitoringRule
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -25,6 +30,9 @@ public sealed class MonitoringRule
     public int RepeatAlertMinutes { get; set; } = 5;
     public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// Copy.
+    /// </summary>
     public MonitoringRule Copy()
     {
         return new MonitoringRule
@@ -37,7 +45,7 @@ public sealed class MonitoringRule
             LocalPort = LocalPort with { },
             Action = Action,
             RepeatAlertMinutes = RepeatAlertMinutes,
-            Enabled = Enabled
+            Enabled = Enabled,
         };
     }
 }

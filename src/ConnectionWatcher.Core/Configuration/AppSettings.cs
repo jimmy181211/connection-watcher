@@ -1,7 +1,12 @@
+// Windows application support for app settings.
 using ConnectionWatcher.Core.Models;
 
 namespace ConnectionWatcher.Core.Configuration;
 
+/// <summary>
+/// Store polling, alert, language and retention preferences
+/// persisted for this user.
+/// </summary>
 public sealed class AppSettings
 {
     public const decimal DefaultCheckIntervalSeconds = 1.0m;

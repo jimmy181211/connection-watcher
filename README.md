@@ -28,3 +28,5 @@ SocketSight is an observation aid, not antivirus software, a firewall, or a secu
 - [简体中文使用说明](docs/使用说明.md)
 
 The installed app includes the project overview, user guide, Privacy Policy, and Terms of Use in its Help Center.
+
+[Source structure and maintenance](docs/SOURCE_STRUCTURE.md)

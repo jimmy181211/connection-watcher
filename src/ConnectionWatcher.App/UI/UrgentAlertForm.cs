@@ -1,8 +1,13 @@
+// Windows interface responsibilities for urgent alert form.
 using ConnectionWatcher.App.Localization;
 using ConnectionWatcher.Core.Models;
 
 namespace ConnectionWatcher.App.UI;
 
+/// <summary>
+/// Display a matched urgent connection alert and retain the user's
+/// dismissal choice.
+/// </summary>
 public sealed class UrgentAlertForm : Form
 {
     private readonly Label _rulesValue = NewValueLabel();
@@ -18,6 +23,9 @@ public sealed class UrgentAlertForm : Form
     private DateTimeOffset _firstSeen;
     private int _count;
 
+    /// <summary>
+    /// Initialize urgent alert form.
+    /// </summary>
     public UrgentAlertForm(ConnectionEvent firstEvent)
     {
         Icon = AppIconProvider.Load();
@@ -31,6 +39,9 @@ public sealed class UrgentAlertForm : Form
 
     public IReadOnlyCollection<Guid> RuleIds => _ruleIds;
 
+    /// <summary>
+    /// Add event.
+    /// </summary>
     public void AddEvent(ConnectionEvent connectionEvent)
     {
         if (_count == 0)
@@ -45,14 +56,25 @@ public sealed class UrgentAlertForm : Form
         }
 
         _rulesValue.Text = string.Join(" | ", connectionEvent.RuleNames);
-        _remoteValue.Text = $"{connectionEvent.RemoteAddress}:{connectionEvent.RemotePort}";
-        _localValue.Text = $"{connectionEvent.LocalAddress}:{connectionEvent.LocalPort}";
-        _programValue.Text = $"{connectionEvent.ProcessName} (PID {connectionEvent.ProcessId})";
+        _remoteValue.Text = (
+            $"{connectionEvent.RemoteAddress}" + ":" + $"{connectionEvent.RemotePort}"
+        );
+        _localValue.Text = (
+            $"{connectionEvent.LocalAddress}" + ":" + $"{connectionEvent.LocalPort}"
+        );
+        _programValue.Text = (
+            $"{connectionEvent.ProcessName}" + " (PID " + $"{connectionEvent.ProcessId}" + ")"
+        );
         _firstValue.Text = _firstSeen.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
-        _latestValue.Text = connectionEvent.DetectedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+        _latestValue.Text = connectionEvent.DetectedAt.LocalDateTime.ToString(
+            "yyyy-MM-dd HH:mm:ss"
+        );
         _countValue.Text = $"{_count} {UiText.Get("Times")}";
     }
 
+    /// <summary>
+    /// New value label.
+    /// </summary>
     private static Label NewValueLabel()
     {
         return new Label
@@ -60,10 +82,13 @@ public sealed class UrgentAlertForm : Form
             AutoSize = true,
             Dock = DockStyle.Fill,
             MaximumSize = new Size(390, 0),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
         };
     }
 
+    /// <summary>
+    /// Build interface.
+    /// </summary>
     private void BuildInterface()
     {
         StartPosition = FormStartPosition.Manual;
@@ -85,7 +110,7 @@ public sealed class UrgentAlertForm : Form
             ColumnCount = 2,
             RowCount = 9,
             AutoScroll = true,
-            GrowStyle = TableLayoutPanelGrowStyle.FixedSize
+            GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -101,7 +126,7 @@ public sealed class UrgentAlertForm : Form
             AutoSize = true,
             Font = new Font("Segoe UI", 14F, FontStyle.Bold),
             ForeColor = Color.Firebrick,
-            Margin = new Padding(0, 0, 0, 14)
+            Margin = new Padding(0, 0, 0, 14),
         };
         layout.Controls.Add(heading, 0, 0);
         layout.SetColumnSpan(heading, 2);
@@ -119,7 +144,7 @@ public sealed class UrgentAlertForm : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
-            AutoSize = true
+            AutoSize = true,
         };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -135,12 +160,26 @@ public sealed class UrgentAlertForm : Form
             FlowDirection = FlowDirection.RightToLeft,
             AutoSize = true,
             WrapContents = true,
-            Margin = new Padding(0, 14, 0, 0)
+            Margin = new Padding(0, 14, 0, 0),
         };
-        Button details = new() { Name = "DetailsButton", AutoSize = true, MinimumSize = new Size(110, 34) };
-        Button close = new() { Name = "CloseButton", AutoSize = true, MinimumSize = new Size(90, 34) };
-        details.Click += (_, _) => ViewDetailsRequested?.Invoke(this, EventArgs.Empty);
-        close.Click += (_, _) => Close();
+        Button details = new()
+        {
+            Name = "DetailsButton",
+            AutoSize = true,
+            MinimumSize = new Size(110, 34),
+        };
+        Button close = new()
+        {
+            Name = "CloseButton",
+            AutoSize = true,
+            MinimumSize = new Size(90, 34),
+        };
+        details.Click +=
+            // Handle the event by calling .invoke.
+            (_, _) => ViewDetailsRequested?.Invoke(this, EventArgs.Empty);
+        close.Click +=
+            // Close this dialog through its ordinary window lifecycle.
+            (_, _) => Close();
         buttons.Controls.AddRange([details, close]);
         footer.Controls.Add(_notice, 0, 0);
         footer.Controls.Add(buttons, 0, 1);
@@ -148,9 +187,14 @@ public sealed class UrgentAlertForm : Form
         layout.SetColumnSpan(footer, 2);
 
         Controls.Add(layout);
-        Shown += (_, _) => PositionAtBottomRight();
+        Shown +=
+            // Handle the event by calling position at bottom right.
+            (_, _) => PositionAtBottomRight();
     }
 
+    /// <summary>
+    /// Add row.
+    /// </summary>
     private void AddRow(TableLayoutPanel layout, string name, Label value, int row)
     {
         Label label = new() { AutoSize = true, Margin = new Padding(0, 6, 8, 6) };
@@ -160,6 +204,9 @@ public sealed class UrgentAlertForm : Form
         layout.Controls.Add(value, 1, row);
     }
 
+    /// <summary>
+    /// Apply language.
+    /// </summary>
     private void ApplyLanguage()
     {
         Text = UiText.Get("UrgentTitle");
@@ -177,6 +224,9 @@ public sealed class UrgentAlertForm : Form
         _countValue.Text = $"{_count} {UiText.Get("Times")}";
     }
 
+    /// <summary>
+    /// Position at bottom right.
+    /// </summary>
     private void PositionAtBottomRight()
     {
         Rectangle area = Screen.FromControl(this).WorkingArea;

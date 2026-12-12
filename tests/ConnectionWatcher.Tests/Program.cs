@@ -1,3 +1,4 @@
+// Regression fixtures for program.
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -10,6 +11,8 @@ using ConnectionWatcher.Core.Rules;
 
 List<(string Name, Func<Task> Run)> tests =
 [
+    ("Attribution is shared only within its polling round", PollAttributionChecks.VerifyReuse),
+    ("Native attribution reuse timings", PollAttributionChecks.MeasureNativeReuse),
     ("Port range parsing", TestPortRange),
     ("Exact connection rule matching", TestRuleMatching),
     ("Local listener matching", TestListenerMatching),
@@ -29,7 +32,7 @@ List<(string Name, Func<Task> Run)> tests =
     ("Windows TCP provider smoke test", TestWindowsProvider),
     ("Windows process context smoke test", TestWindowsProcessContext),
     ("Check interval changes wake the monitor", TestDynamicCheckInterval),
-    ("Live local TCP monitoring end to end", TestLiveMonitoring)
+    ("Live local TCP monitoring end to end", TestLiveMonitoring),
 ];
 
 int failures = 0;
@@ -50,6 +53,9 @@ foreach ((string name, Func<Task> run) in tests)
 Console.WriteLine($"{tests.Count - failures}/{tests.Count} tests passed.");
 return failures == 0 ? 0 : 1;
 
+/// <summary>
+/// Verify port range.
+/// </summary>
 static Task TestPortRange()
 {
     Assert(PortRange.TryParse("1433", false, out PortRange single));
@@ -62,6 +68,9 @@ static Task TestPortRange()
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify rule matching.
+/// </summary>
 static Task TestRuleMatching()
 {
     MonitoringRule rule = NewRule(
@@ -69,20 +78,24 @@ static Task TestRuleMatching()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.PopupAlert);
+        MatchAction.PopupAlert
+    );
     Assert(RuleMatcher.Matches(rule, Connection("103.1.40.235", 1433)));
     Assert(!RuleMatcher.Matches(rule, Connection("103.1.40.236", 1433)));
     Assert(!RuleMatcher.Matches(rule, Connection("103.1.40.235", 443)));
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify listener matching.
+/// </summary>
 static Task TestListenerMatching()
 {
     MonitoringRule rule = new()
     {
         Name = "Local SQL listener",
         Type = MonitoringRuleType.LocalListener,
-        LocalPort = new PortRange(1433, 1433)
+        LocalPort = new PortRange(1433, 1433),
     };
     TcpConnectionInfo listener = new(
         IPAddress.Loopback,
@@ -92,12 +105,16 @@ static Task TestListenerMatching()
         TcpState.Listen,
         42,
         "server",
-        null);
+        null
+    );
     Assert(RuleMatcher.Matches(rule, listener));
     Assert(!RuleMatcher.Matches(rule, listener with { LocalPort = 1434 }));
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify validation.
+/// </summary>
 static Task TestValidation()
 {
     MonitoringRule empty = new();
@@ -110,11 +127,15 @@ static Task TestValidation()
         null,
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     Assert(RuleValidator.Validate(valid).Count == 0);
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify ongoing connection deduplication.
+/// </summary>
 static Task TestOngoingConnectionDeduplication()
 {
     ConnectionTracker tracker = new();
@@ -123,7 +144,8 @@ static Task TestOngoingConnectionDeduplication()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.PopupAlert);
+        MatchAction.PopupAlert
+    );
     TcpConnectionInfo connection = Connection("103.1.40.235", 1433);
     Assert(tracker.Process([connection], [rule], DateTimeOffset.Now).DetectedEvents.Count == 1);
     Assert(tracker.Process([connection], [rule], DateTimeOffset.Now).DetectedEvents.Count == 0);
@@ -131,6 +153,9 @@ static Task TestOngoingConnectionDeduplication()
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify connection completion.
+/// </summary>
 static Task TestConnectionCompletion()
 {
     ConnectionTracker tracker = new();
@@ -139,14 +164,15 @@ static Task TestConnectionCompletion()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     TcpConnectionInfo connection = Connection("103.1.40.235", 1433);
     DateTimeOffset start = DateTimeOffset.Now;
-    ConnectionEvent detected = tracker.Process([connection], [rule], start)
-        .DetectedEvents.Single();
+    ConnectionEvent detected = tracker.Process([connection], [rule], start).DetectedEvents.Single();
     tracker.Process([connection], [rule], start.AddSeconds(5));
     Assert(tracker.Process([], [rule], start.AddSeconds(6)).CompletedEvents.Count == 0);
-    ConnectionEvent completed = tracker.Process([], [rule], start.AddSeconds(7))
+    ConnectionEvent completed = tracker
+        .Process([], [rule], start.AddSeconds(7))
         .CompletedEvents.Single();
     Assert(ReferenceEquals(detected, completed));
     Assert(!completed.IsActive);
@@ -154,6 +180,9 @@ static Task TestConnectionCompletion()
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify reconnect.
+/// </summary>
 static Task TestReconnect()
 {
     ConnectionTracker tracker = new();
@@ -162,7 +191,8 @@ static Task TestReconnect()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.PopupAlert);
+        MatchAction.PopupAlert
+    );
     TcpConnectionInfo connection = Connection("103.1.40.235", 1433);
     DateTimeOffset start = DateTimeOffset.Now;
     tracker.Process([connection], [rule], start);
@@ -172,6 +202,9 @@ static Task TestReconnect()
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify brief disappearance.
+/// </summary>
 static Task TestBriefDisappearance()
 {
     ConnectionTracker tracker = new();
@@ -180,17 +213,20 @@ static Task TestBriefDisappearance()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     TcpConnectionInfo connection = Connection("103.1.40.235", 1433);
     DateTimeOffset start = DateTimeOffset.Now;
-    ConnectionEvent original = tracker.Process([connection], [rule], start)
-        .DetectedEvents.Single();
+    ConnectionEvent original = tracker.Process([connection], [rule], start).DetectedEvents.Single();
     Assert(tracker.Process([], [rule], start.AddSeconds(1.9)).CompletedEvents.Count == 0);
     Assert(tracker.Process([connection], [rule], start.AddSeconds(1.95)).DetectedEvents.Count == 0);
     Assert(original.LastSeenAt == start.AddSeconds(1.95));
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify overlapping rules.
+/// </summary>
 static Task TestOverlappingRules()
 {
     ConnectionTracker tracker = new();
@@ -199,23 +235,27 @@ static Task TestOverlappingRules()
         null,
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     MonitoringRule urgent = NewRule(
         "UCSD",
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.PopupAlert);
-    IReadOnlyList<ConnectionEvent> events = tracker.Process(
-        [Connection("103.1.40.235", 1433)],
-        [broad, urgent],
-        DateTimeOffset.Now).DetectedEvents;
+        MatchAction.PopupAlert
+    );
+    IReadOnlyList<ConnectionEvent> events = tracker
+        .Process([Connection("103.1.40.235", 1433)], [broad, urgent], DateTimeOffset.Now)
+        .DetectedEvents;
     Assert(events.Count == 1);
     Assert(events[0].Action == MatchAction.PopupAlert);
     Assert(events[0].RuleNames.Count == 2);
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify new rule match.
+/// </summary>
 static Task TestNewRuleMatch()
 {
     ConnectionTracker tracker = new();
@@ -225,29 +265,34 @@ static Task TestNewRuleMatch()
         null,
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     MonitoringRule second = NewRule(
         "Exact",
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.PopupAlert);
+        MatchAction.PopupAlert
+    );
     tracker.Process([connection], [first], DateTimeOffset.Now);
-    IReadOnlyList<ConnectionEvent> events = tracker.Process(
-        [connection],
-        [first, second],
-        DateTimeOffset.Now).DetectedEvents;
+    IReadOnlyList<ConnectionEvent> events = tracker
+        .Process([connection], [first, second], DateTimeOffset.Now)
+        .DetectedEvents;
     Assert(events.Count == 1);
     Assert(events[0].RuleNames.SequenceEqual(["Exact"]));
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify csv log.
+/// </summary>
 static async Task TestCsvLog()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         CsvEventLogger logger = new(directory, maximumFileBytes: 1024, maximumFiles: 5);
@@ -256,13 +301,13 @@ static async Task TestCsvLog()
             "103.1.40.235",
             new PortRange(1433, 1433),
             PortRange.Any,
-            MatchAction.PopupAlert);
+            MatchAction.PopupAlert
+        );
         ConnectionTracker tracker = new();
         DateTimeOffset start = DateTimeOffset.Now;
-        ConnectionEvent entry = tracker.Process(
-            [Connection("103.1.40.235", 1433)],
-            [rule],
-            start).DetectedEvents.Single();
+        ConnectionEvent entry = tracker
+            .Process([Connection("103.1.40.235", 1433)], [rule], start)
+            .DetectedEvents.Single();
         entry.ProcessProductName = "Remote Support Client";
         entry.ProcessCompanyName = "Example Company";
         entry.ProcessFileDescription = "Remote support component";
@@ -274,16 +319,18 @@ static async Task TestCsvLog()
                 @"C:\Example\parent.exe",
                 "Remote Support",
                 "Example Company",
-                "Parent process")
+                "Parent process"
+            ),
         ];
         entry.RelatedServices =
         [
-            new WindowsServiceSnapshot(2480, "ExampleService", "Example Service")
+            new WindowsServiceSnapshot(2480, "ExampleService", "Example Service"),
         ];
         await logger.AppendAsync(entry);
         tracker.Process([Connection("103.1.40.235", 1433)], [rule], start.AddSeconds(4));
         tracker.Process([], [rule], start.AddSeconds(5));
-        ConnectionEvent completed = tracker.Process([], [rule], start.AddSeconds(6))
+        ConnectionEvent completed = tracker
+            .Process([], [rule], start.AddSeconds(6))
             .CompletedEvents.Single();
         await logger.AppendCompletionAsync(completed);
         IReadOnlyList<ConnectionEvent> read = await logger.ReadRecentAsync();
@@ -305,12 +352,16 @@ static async Task TestCsvLog()
     }
 }
 
+/// <summary>
+/// Verify csv rotation.
+/// </summary>
 static async Task TestCsvRotation()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         CsvEventLogger logger = new(directory, maximumFileBytes: 500, maximumFiles: 3);
@@ -319,16 +370,18 @@ static async Task TestCsvRotation()
             "103.1.40.235",
             new PortRange(1433, 1433),
             PortRange.Any,
-            MatchAction.SilentLog);
+            MatchAction.SilentLog
+        );
         for (int index = 0; index < 30; index++)
         {
             ConnectionEvent entry = ConnectionEvent.Create(
                 DateTimeOffset.Now.AddSeconds(index),
                 Connection("103.1.40.235", 1433) with
                 {
-                    ProcessName = "process-with-a-long-name-for-rotation-testing.exe"
+                    ProcessName = "process-with-a-long-name-for-rotation-testing.exe",
                 },
-                [rule]);
+                [rule]
+            );
             await logger.AppendAsync(entry);
         }
 
@@ -343,19 +396,23 @@ static async Task TestCsvRotation()
     }
 }
 
+/// <summary>
+/// Verify legacy csv compatibility.
+/// </summary>
 static async Task TestLegacyCsvCompatibility()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         Directory.CreateDirectory(directory);
         string header =
-            "Time/时间,Rules/规则,Action/操作,TCP State/TCP状态," +
-            "Local IP/本地IP,Local Port/本地端口,Remote IP/远程IP," +
-            "Remote Port/远程端口,PID,Program/程序,Path/路径,Event ID/事件ID";
+            "Time/时间,Rules/规则,Action/操作,TCP State/TCP状态,"
+            + "Local IP/本地IP,Local Port/本地端口,Remote IP/远程IP,"
+            + "Remote Port/远程端口,PID,Program/程序,Path/路径,Event ID/事件ID";
         string[] fields =
         [
             DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"),
@@ -369,13 +426,21 @@ static async Task TestLegacyCsvCompatibility()
             "2480",
             "legacy.exe",
             @"C:\Legacy\legacy.exe",
-            Guid.NewGuid().ToString()
+            Guid.NewGuid().ToString(),
         ];
-        string line = string.Join(',', fields.Select(value => $"\"{value}\""));
+        string line = string.Join(
+            ',',
+            fields.Select(
+                // Project each entry to $"\"{value}\"".
+                value =>
+                $"\"{value}\""
+            )
+        );
         await File.WriteAllTextAsync(
             Path.Combine(directory, "events.csv"),
             header + Environment.NewLine + line + Environment.NewLine,
-            new UTF8Encoding(true));
+            new UTF8Encoding(true)
+        );
 
         CsvEventLogger logger = new(directory, maximumFileBytes: 4096, maximumFiles: 5);
         IReadOnlyList<ConnectionEvent> legacy = await logger.ReadRecentAsync();
@@ -386,7 +451,16 @@ static async Task TestLegacyCsvCompatibility()
         ConnectionEvent current = ConnectionEvent.Create(
             DateTimeOffset.Now,
             Connection("103.1.40.235", 1433),
-            [NewRule("Current", "103.1.40.235", new PortRange(1433, 1433), PortRange.Any, MatchAction.SilentLog)]);
+            [
+                NewRule(
+                    "Current",
+                    "103.1.40.235",
+                    new PortRange(1433, 1433),
+                    PortRange.Any,
+                    MatchAction.SilentLog
+                ),
+            ]
+        );
         await logger.AppendAsync(current);
         IReadOnlyList<ConnectionEvent> combined = await logger.ReadRecentAsync();
         Assert(combined.Count == 2);
@@ -400,20 +474,24 @@ static async Task TestLegacyCsvCompatibility()
     }
 }
 
+/// <summary>
+/// Verify version two csv compatibility.
+/// </summary>
 static async Task TestVersionTwoCsvCompatibility()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         Directory.CreateDirectory(directory);
         string header =
-            "Record Type/记录类型,First Seen/首次发现,Last Seen/最后发现," +
-            "Ended At/结束时间,Rules/规则,Action/操作,TCP State/TCP状态," +
-            "Local IP/本地IP,Local Port/本地端口,Remote IP/远程IP," +
-            "Remote Port/远程端口,PID,Program/程序,Path/路径,Event ID/事件ID";
+            "Record Type/记录类型,First Seen/首次发现,Last Seen/最后发现,"
+            + "Ended At/结束时间,Rules/规则,Action/操作,TCP State/TCP状态,"
+            + "Local IP/本地IP,Local Port/本地端口,Remote IP/远程IP,"
+            + "Remote Port/远程端口,PID,Program/程序,Path/路径,Event ID/事件ID";
         DateTimeOffset detectedAt = DateTimeOffset.Now.AddSeconds(-4);
         string[] fields =
         [
@@ -431,13 +509,21 @@ static async Task TestVersionTwoCsvCompatibility()
             "2480",
             "old-owner.exe",
             @"C:\Old\old-owner.exe",
-            Guid.NewGuid().ToString()
+            Guid.NewGuid().ToString(),
         ];
-        string line = string.Join(',', fields.Select(value => $"\"{value}\""));
+        string line = string.Join(
+            ',',
+            fields.Select(
+                // Project each entry to $"\"{value}\"".
+                value =>
+                $"\"{value}\""
+            )
+        );
         await File.WriteAllTextAsync(
             Path.Combine(directory, "events.csv"),
             header + Environment.NewLine + line + Environment.NewLine,
-            new UTF8Encoding(true));
+            new UTF8Encoding(true)
+        );
 
         CsvEventLogger logger = new(directory, maximumFileBytes: 4096, maximumFiles: 5);
         ConnectionEvent previous = (await logger.ReadRecentAsync()).Single();
@@ -454,12 +540,16 @@ static async Task TestVersionTwoCsvCompatibility()
     }
 }
 
+/// <summary>
+/// Verify csv runtime limit.
+/// </summary>
 static async Task TestCsvRuntimeLimit()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         CsvEventLogger logger = new(directory, maximumFileBytes: 1200, maximumFiles: 3);
@@ -468,21 +558,30 @@ static async Task TestCsvRuntimeLimit()
             "103.1.40.235",
             new PortRange(1433, 1433),
             PortRange.Any,
-            MatchAction.SilentLog);
+            MatchAction.SilentLog
+        );
         for (int index = 0; index < 30; index++)
         {
-            await logger.AppendAsync(ConnectionEvent.Create(
-                DateTimeOffset.Now.AddSeconds(index),
-                Connection("103.1.40.235", 1433) with
-                {
-                    ProcessName = "runtime-log-limit-test-process.exe"
-                },
-                [rule]));
+            await logger.AppendAsync(
+                ConnectionEvent.Create(
+                    DateTimeOffset.Now.AddSeconds(index),
+                    Connection("103.1.40.235", 1433) with
+                    {
+                        ProcessName = "runtime-log-limit-test-process.exe",
+                    },
+                    [rule]
+                )
+            );
         }
 
         await logger.UpdateMaximumTotalBytesAsync(1200);
-        long totalBytes = Directory.GetFiles(directory, "events*.csv")
-            .Sum(path => new FileInfo(path).Length);
+        long totalBytes = Directory
+            .GetFiles(directory, "events*.csv")
+            .Sum(
+                // Run file info for this callback.
+                path =>
+                new FileInfo(path).Length
+            );
         Assert(totalBytes <= 1200);
     }
     finally
@@ -494,12 +593,16 @@ static async Task TestCsvRuntimeLimit()
     }
 }
 
+/// <summary>
+/// Verify settings.
+/// </summary>
 static Task TestSettings()
 {
     string directory = Path.Combine(
         Path.GetTempPath(),
         "ConnectionWatcherTests",
-        Guid.NewGuid().ToString("N"));
+        Guid.NewGuid().ToString("N")
+    );
     try
     {
         SettingsStore store = new(directory);
@@ -512,8 +615,14 @@ static Task TestSettings()
             EventLogDisplayCutoff = DateTimeOffset.Now.AddMinutes(-10),
             Rules =
             [
-                NewRule("UCSD", "103.1.40.235", new PortRange(1433, 1433), PortRange.Any, MatchAction.PopupAlert)
-            ]
+                NewRule(
+                    "UCSD",
+                    "103.1.40.235",
+                    new PortRange(1433, 1433),
+                    PortRange.Any,
+                    MatchAction.PopupAlert
+                ),
+            ],
         };
         store.Save(settings);
         AppSettings loaded = store.Load();
@@ -536,29 +645,42 @@ static Task TestSettings()
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify windows provider.
+/// </summary>
 static Task TestWindowsProvider()
 {
     WindowsTcpConnectionProvider provider = new();
     IReadOnlyList<TcpConnectionInfo> connections = provider.GetConnections();
-    Assert(connections.All(connection => connection.LocalPort is >= 0 and <= 65535));
+    Assert(
+        connections.All(
+            // Return connection.LocalPort is >= 0 and <= 65535 for this
+            // callback.
+
+            connection =>
+            connection.LocalPort is >= 0 and <= 65535
+        )
+    );
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify windows process context.
+/// </summary>
 static Task TestWindowsProcessContext()
 {
-    using System.Diagnostics.Process current =
-        System.Diagnostics.Process.GetCurrentProcess();
+    using System.Diagnostics.Process current = System.Diagnostics.Process.GetCurrentProcess();
     WindowsProcessContextProvider provider = new();
-    ProcessContext context = provider.GetContext(
-        current.Id,
-        current.ProcessName,
-        null);
+    ProcessContext context = provider.GetContext(current.Id, current.ProcessName, null);
     Assert(context.Owner.ProcessId == current.Id);
     Assert(!string.IsNullOrWhiteSpace(context.Owner.ProcessName));
     Assert(context.ParentProcesses.Count <= 3);
     return Task.CompletedTask;
 }
 
+/// <summary>
+/// Verify dynamic check interval.
+/// </summary>
 static async Task TestDynamicCheckInterval()
 {
     CountingConnectionProvider provider = new();
@@ -568,12 +690,15 @@ static async Task TestDynamicCheckInterval()
         "103.1.40.235",
         new PortRange(1433, 1433),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     await using MonitoringEngine engine = new(
         provider,
         logger,
+        // Apply the event update to [rule].
         () => [rule],
-        interval: TimeSpan.FromSeconds(10));
+        interval: TimeSpan.FromSeconds(10)
+    );
     engine.Start();
     await provider.FirstPoll.Task.WaitAsync(TimeSpan.FromSeconds(2));
     engine.UpdateInterval(TimeSpan.FromSeconds(0.5));
@@ -582,6 +707,9 @@ static async Task TestDynamicCheckInterval()
     await engine.StopAsync();
 }
 
+/// <summary>
+/// Verify live monitoring.
+/// </summary>
 static async Task TestLiveMonitoring()
 {
     using TcpListener listener = new(IPAddress.Loopback, 0);
@@ -597,15 +725,21 @@ static async Task TestLiveMonitoring()
         "127.0.0.1",
         new PortRange(port, port),
         PortRange.Any,
-        MatchAction.SilentLog);
+        MatchAction.SilentLog
+    );
     MemoryLogger logger = new();
     await using MonitoringEngine engine = new(
         new WindowsTcpConnectionProvider(),
         logger,
-        () => [rule]);
+        // Apply the event update to [rule].
+        () => [rule]
+    );
     TaskCompletionSource<ConnectionEvent> detected = new(
-        TaskCreationOptions.RunContinuationsAsynchronously);
-    engine.EventDetected += (_, entry) => detected.TrySetResult(entry);
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
+    engine.EventDetected +=
+        // Handle the event by calling detected.try set result.
+        (_, entry) => detected.TrySetResult(entry);
     engine.Start();
 
     ConnectionEvent result = await detected.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -618,12 +752,16 @@ static async Task TestLiveMonitoring()
     Assert(logger.Completions.Count == 1);
 }
 
+/// <summary>
+/// New rule.
+/// </summary>
 static MonitoringRule NewRule(
     string name,
     string? remoteIp,
     PortRange remotePort,
     PortRange localPort,
-    MatchAction action)
+    MatchAction action
+)
 {
     return new MonitoringRule
     {
@@ -632,10 +770,13 @@ static MonitoringRule NewRule(
         RemotePort = remotePort,
         LocalPort = localPort,
         Action = action,
-        Enabled = true
+        Enabled = true,
     };
 }
 
+/// <summary>
+/// Connection.
+/// </summary>
 static TcpConnectionInfo Connection(string remoteIp, int remotePort)
 {
     return new TcpConnectionInfo(
@@ -646,9 +787,13 @@ static TcpConnectionInfo Connection(string remoteIp, int remotePort)
         TcpState.Established,
         2480,
         "taskhostw",
-        @"C:\Windows\System32\taskhostw.exe");
+        @"C:\Windows\System32\taskhostw.exe"
+    );
 }
 
+/// <summary>
+/// Fail the test when its required condition is not satisfied.
+/// </summary>
 static void Assert(bool condition)
 {
     if (!condition)
@@ -657,12 +802,22 @@ static void Assert(bool condition)
     }
 }
 
+/// <summary>
+/// Retain logged events in memory for isolated monitoring
+/// assertions.
+/// </summary>
 sealed class MemoryLogger : IEventLogger
 {
     public List<ConnectionEvent> Entries { get; } = [];
     public List<ConnectionEvent> Completions { get; } = [];
 
-    public Task AppendAsync(ConnectionEvent connectionEvent, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Append async.
+    /// </summary>
+    public Task AppendAsync(
+        ConnectionEvent connectionEvent,
+        CancellationToken cancellationToken = default
+    )
     {
         lock (Entries)
         {
@@ -672,9 +827,13 @@ sealed class MemoryLogger : IEventLogger
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Append completion async.
+    /// </summary>
     public Task AppendCompletionAsync(
         ConnectionEvent connectionEvent,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         lock (Completions)
         {
@@ -684,26 +843,37 @@ sealed class MemoryLogger : IEventLogger
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Read recent async.
+    /// </summary>
     public Task<IReadOnlyList<ConnectionEvent>> ReadRecentAsync(
         int maximumEntries = 2000,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         lock (Entries)
         {
             return Task.FromResult<IReadOnlyList<ConnectionEvent>>(
-                Entries.TakeLast(maximumEntries).Reverse().ToArray());
+                Entries.TakeLast(maximumEntries).Reverse().ToArray()
+            );
         }
     }
 }
 
+/// <summary>
+/// Return fixture snapshots while counting monitoring poll requests.
+/// </summary>
 sealed class CountingConnectionProvider : ITcpConnectionProvider
 {
     private int _polls;
-    public TaskCompletionSource FirstPoll { get; } = new(
-        TaskCreationOptions.RunContinuationsAsynchronously);
-    public TaskCompletionSource SecondPoll { get; } = new(
-        TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource FirstPoll { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource SecondPoll { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>
+    /// Get connections.
+    /// </summary>
     public IReadOnlyList<TcpConnectionInfo> GetConnections()
     {
         int polls = Interlocked.Increment(ref _polls);

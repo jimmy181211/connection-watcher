@@ -1,3 +1,4 @@
+// TCP monitoring and process attribution: windows tcp connection provider.
 using System.ComponentModel;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -6,12 +7,19 @@ using ConnectionWatcher.Core.Models;
 
 namespace ConnectionWatcher.Core.Monitoring;
 
+/// <summary>
+/// Read IPv4/IPv6 Windows TCP owner tables and release temporary
+/// native buffers.
+/// </summary>
 public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
 {
     private const int AfInet = 2;
     private const int AfInet6 = 23;
     private const uint ErrorInsufficientBuffer = 122;
 
+    /// <summary>
+    /// Read IPv4 and IPv6 owner tables without inspecting packet contents.
+    /// </summary>
     public IReadOnlyList<TcpConnectionInfo> GetConnections()
     {
         List<TcpConnectionInfo> connections = [];
@@ -20,54 +28,77 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         return connections;
     }
 
+    /// <summary>
+    /// Read ipv4.
+    /// </summary>
     private static void ReadIpv4(List<TcpConnectionInfo> destination)
     {
-        ReadTable(AfInet, (buffer, count) =>
-        {
-            int rowSize = Marshal.SizeOf<MibTcpRowOwnerPid>();
-            nint rowPointer = buffer + sizeof(uint);
-            for (int index = 0; index < count; index++)
+        ReadTable(
+            AfInet,
+            // Decode native IPv4 owner rows into managed connection records.
+            (buffer, count) =>
             {
-                MibTcpRowOwnerPid row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(rowPointer);
-                int processId = (int)row.OwningPid;
-                destination.Add(new TcpConnectionInfo(
-                    new IPAddress(row.LocalAddress),
-                    ConvertPort(row.LocalPort),
-                    new IPAddress(row.RemoteAddress),
-                    ConvertPort(row.RemotePort),
-                    (TcpState)row.State,
-                    processId,
-                    ProcessFallbackName(processId),
-                    null));
-                rowPointer += rowSize;
+                int rowSize = Marshal.SizeOf<MibTcpRowOwnerPid>();
+                nint rowPointer = buffer + sizeof(uint);
+                for (int index = 0; index < count; index++)
+                {
+                    MibTcpRowOwnerPid row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(rowPointer);
+                    int processId = (int)row.OwningPid;
+                    destination.Add(
+                        new TcpConnectionInfo(
+                            new IPAddress(row.LocalAddress),
+                            ConvertPort(row.LocalPort),
+                            new IPAddress(row.RemoteAddress),
+                            ConvertPort(row.RemotePort),
+                            (TcpState)row.State,
+                            processId,
+                            ProcessFallbackName(processId),
+                            null
+                        )
+                    );
+                    rowPointer += rowSize;
+                }
             }
-        });
+        );
     }
 
+    /// <summary>
+    /// Read ipv6.
+    /// </summary>
     private static void ReadIpv6(List<TcpConnectionInfo> destination)
     {
-        ReadTable(AfInet6, (buffer, count) =>
-        {
-            int rowSize = Marshal.SizeOf<MibTcp6RowOwnerPid>();
-            nint rowPointer = buffer + sizeof(uint);
-            for (int index = 0; index < count; index++)
+        ReadTable(
+            AfInet6,
+            // Decode native IPv6 owner rows into managed connection records.
+            (buffer, count) =>
             {
-                MibTcp6RowOwnerPid row = Marshal.PtrToStructure<MibTcp6RowOwnerPid>(rowPointer);
-                int processId = (int)row.OwningPid;
-                destination.Add(new TcpConnectionInfo(
-                    new IPAddress(row.LocalAddress, row.LocalScopeId),
-                    ConvertPort(row.LocalPort),
-                    new IPAddress(row.RemoteAddress, row.RemoteScopeId),
-                    ConvertPort(row.RemotePort),
-                    (TcpState)row.State,
-                    processId,
-                    ProcessFallbackName(processId),
-                    null));
-                rowPointer += rowSize;
+                int rowSize = Marshal.SizeOf<MibTcp6RowOwnerPid>();
+                nint rowPointer = buffer + sizeof(uint);
+                for (int index = 0; index < count; index++)
+                {
+                    MibTcp6RowOwnerPid row = Marshal.PtrToStructure<MibTcp6RowOwnerPid>(rowPointer);
+                    int processId = (int)row.OwningPid;
+                    destination.Add(
+                        new TcpConnectionInfo(
+                            new IPAddress(row.LocalAddress, row.LocalScopeId),
+                            ConvertPort(row.LocalPort),
+                            new IPAddress(row.RemoteAddress, row.RemoteScopeId),
+                            ConvertPort(row.RemotePort),
+                            (TcpState)row.State,
+                            processId,
+                            ProcessFallbackName(processId),
+                            null
+                        )
+                    );
+                    rowPointer += rowSize;
+                }
             }
-        });
+        );
     }
 
+    /// <summary>
+    /// Resize the native buffer when Windows reports a larger TCP table.
+    /// </summary>
     private static void ReadTable(int addressFamily, Action<nint, int> readRows)
     {
         uint size = 0;
@@ -77,7 +108,8 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
             true,
             addressFamily,
             TcpTableClass.TcpTableOwnerPidAll,
-            0);
+            0
+        );
         if (result != ErrorInsufficientBuffer && result != 0)
         {
             throw new Win32Exception((int)result);
@@ -92,7 +124,8 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
                 true,
                 addressFamily,
                 TcpTableClass.TcpTableOwnerPidAll,
-                0);
+                0
+            );
             if (result != 0)
             {
                 throw new Win32Exception((int)result);
@@ -106,14 +139,23 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         }
     }
 
+    /// <summary>
+    /// Process fallback name.
+    /// </summary>
     private static string ProcessFallbackName(int processId) =>
         processId <= 0 ? "System" : $"PID {processId}";
 
+    /// <summary>
+    /// Decode the network-order port stored in the native table row.
+    /// </summary>
     private static int ConvertPort(uint port)
     {
         return (ushort)IPAddress.NetworkToHostOrder((short)(port & 0xffff));
     }
 
+    /// <summary>
+    /// Get extended tcp table.
+    /// </summary>
     [DllImport("iphlpapi.dll", SetLastError = true)]
     private static extern uint GetExtendedTcpTable(
         nint tcpTable,
@@ -121,7 +163,8 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         [MarshalAs(UnmanagedType.Bool)] bool order,
         int addressFamily,
         TcpTableClass tableClass,
-        uint reserved);
+        uint reserved
+    );
 
     private enum TcpTableClass
     {
@@ -130,9 +173,12 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         TcpTableBasicAll,
         TcpTableOwnerPidListener,
         TcpTableOwnerPidConnections,
-        TcpTableOwnerPidAll
+        TcpTableOwnerPidAll,
     }
 
+    /// <summary>
+    /// Match a native IPv4 TCP table row, including its owning PID.
+    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct MibTcpRowOwnerPid
     {
@@ -144,6 +190,10 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         public uint OwningPid;
     }
 
+    /// <summary>
+    /// Match a native IPv6 TCP table row, including scope IDs and owning
+    /// PID.
+    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct MibTcp6RowOwnerPid
     {
@@ -151,6 +201,7 @@ public sealed class WindowsTcpConnectionProvider : ITcpConnectionProvider
         public byte[] LocalAddress;
         public uint LocalScopeId;
         public uint LocalPort;
+
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
         public byte[] RemoteAddress;
         public uint RemoteScopeId;

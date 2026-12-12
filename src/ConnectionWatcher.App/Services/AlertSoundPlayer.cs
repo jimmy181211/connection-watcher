@@ -1,7 +1,11 @@
+// Windows application support for alert sound player.
 using System.Media;
 
 namespace ConnectionWatcher.App.Services;
 
+/// <summary>
+/// Play notification audio without blocking the window message loop.
+/// </summary>
 internal static class AlertSoundPlayer
 {
     private const int SampleRate = 22_050;
@@ -11,6 +15,9 @@ internal static class AlertSoundPlayer
     private static SoundPlayer? _player;
     private static int _loadedVolumePercent = -1;
 
+    /// <summary>
+    /// Play.
+    /// </summary>
     public static void Play(int volumePercent)
     {
         int safeVolume = Math.Clamp(volumePercent, 10, 100);
@@ -32,6 +39,9 @@ internal static class AlertSoundPlayer
         }
     }
 
+    /// <summary>
+    /// Create wave.
+    /// </summary>
     private static byte[] CreateWave(int volumePercent)
     {
         const short channels = 1;
@@ -69,12 +79,16 @@ internal static class AlertSoundPlayer
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// Chime tone.
+    /// </summary>
     private static double ChimeTone(
         double time,
         double start,
         double duration,
         double frequency,
-        double amplitude)
+        double amplitude
+    )
     {
         double local = time - start;
         if (local < 0 || local >= duration)

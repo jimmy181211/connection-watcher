@@ -1,0 +1,57 @@
+# Source structure and maintenance
+
+- `src/ConnectionWatcher.Core/`: monitoring, rules, and persistence.
+- `src/ConnectionWatcher.App/`: Windows Forms UI.
+- `MainForm.*.cs`: partial files grouped by page, layout, and lifecycle.
+- `tests/ConnectionWatcher.Tests/`: domain and local TCP scenarios.
+- `tests/ConnectionWatcher.UiSmoke/`: languages, scaling, and dialogs.
+- `scripts/`, `packaging/`: build and installer tools.
+- `Directory.Build.props`: shared project-name property for references.
+
+Partial files remain one class. Keep field initialization and constructor
+order intact. UI resources, installer translations, and archived releases
+are not source-formatting targets. Build metadata must evaluate identically.
+
+## Readability rules
+
+Keep authored source code and its comments within 100 characters per line. Use the
+project formatter, then run this portable development check from the root:
+
+```text
+python tooling/check_source_width.py
+```
+
+The checker excludes generated output, vendor code, archived releases,
+runtime data, and resources. It does not rewrite files. Markdown, YAML, JSON, SQL, lockfiles and installer localization are outside
+the source-width check, as specified by the current project requirements. Keep their values and historical provenance intact.
+
+Group modules by responsibility and dependency direction. Keep public entry
+points stable, avoid forwarding-only layers, and split a file when the parts
+have independent responsibilities. Comments explain purpose, invariants,
+units, timing, or non-obvious constraints; do not narrate obvious statements.
+Prefer named helpers to deeply nested expressions or repeated magic values.
+
+After moving code, verify public imports, builds, fixture tests, and affected
+screens. Compare persisted formats, query order, translations, and input/output
+contracts. Formatting checks do not establish behavioral equivalence.
+
+## Comment contracts
+
+Write for a new maintainer: explain responsibility and the constraints needed
+to change the code safely. Be concise without omitting meaningful behavior.
+Describe ordering, units, defaults, side effects and failure or cancellation
+outcomes where they matter. Document partial changes instead of promising an
+atomic operation when the implementation does not provide one.
+
+Every authored function implementation needs a purpose description, including
+short callbacks and constructors. Use parameter, return and example tags only
+when they add information that the purpose text and types do not already explain.
+Parameter tags explain meaningful constraints rather than repeating types.
+Document important flags, refs and resource ownership; explain effect cleanup.
+Examples should be complete and useful, not lists of the current callers.
+
+Preserve route docstrings when frameworks expose them as API descriptions.
+Add developer comments instead when changing a docstring would alter metadata.
+Keep cohesive state together and public entry points stable. Share a helper
+when behavior and ownership agree; similar-looking validation and publication
+policies do not automatically belong in the same abstraction.

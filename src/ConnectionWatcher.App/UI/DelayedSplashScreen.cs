@@ -1,7 +1,12 @@
+// Windows interface responsibilities for delayed splash screen.
 using ConnectionWatcher.App.Localization;
 
 namespace ConnectionWatcher.App.UI;
 
+/// <summary>
+/// Show startup progress only when initialization exceeds the splash
+/// delay.
+/// </summary>
 internal sealed class DelayedSplashScreen : IDisposable
 {
     private readonly StartupPresentation _presentation;
@@ -12,27 +17,29 @@ internal sealed class DelayedSplashScreen : IDisposable
     private Thread? _thread;
     private StartupSplashForm? _form;
 
-    public DelayedSplashScreen(
-        StartupPresentation presentation,
-        string language,
-        TimeSpan delay)
+    /// <summary>
+    /// Initialize delayed splash screen.
+    /// </summary>
+    public DelayedSplashScreen(StartupPresentation presentation, string language, TimeSpan delay)
     {
         _presentation = presentation;
         _language = language;
         _delay = delay;
     }
 
+    /// <summary>
+    /// Start.
+    /// </summary>
     public void Start()
     {
-        _thread = new Thread(Run)
-        {
-            IsBackground = true,
-            Name = "SocketSight Startup"
-        };
+        _thread = new Thread(Run) { IsBackground = true, Name = "SocketSight Startup" };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
     }
 
+    /// <summary>
+    /// Complete.
+    /// </summary>
     public void Complete()
     {
         _completed.Set();
@@ -57,6 +64,9 @@ internal sealed class DelayedSplashScreen : IDisposable
         }
     }
 
+    /// <summary>
+    /// Run.
+    /// </summary>
     private void Run()
     {
         if (_completed.Wait(_delay))
@@ -65,13 +75,15 @@ internal sealed class DelayedSplashScreen : IDisposable
         }
 
         using StartupSplashForm form = new(_presentation, _language);
-        form.Shown += (_, _) =>
-        {
-            if (_completed.IsSet)
+        form.Shown +=
+            // Close this dialog through its ordinary window lifecycle.
+            (_, _) =>
             {
-                form.Close();
-            }
-        };
+                if (_completed.IsSet)
+                {
+                    form.Close();
+                }
+            };
         lock (_gate)
         {
             _form = form;
@@ -88,6 +100,9 @@ internal sealed class DelayedSplashScreen : IDisposable
         }
     }
 
+    /// <summary>
+    /// Release the resources owned by this instance.
+    /// </summary>
     public void Dispose()
     {
         Complete();
