@@ -1,5 +1,5 @@
 #define MyAppName "SocketSight"
-#define MyAppVersion "1.4.1"
+#define MyAppVersion "1.4.2"
 #define MyAppPublisher "SocketSight Project"
 #define MyAppExeName "SocketSight.exe"
 

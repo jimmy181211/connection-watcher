@@ -1,5 +1,14 @@
 # Release Notes
 
+## v1.4.2
+
+### Changed
+
+- Reuse process and service metadata within each polling snapshot to reduce repeated Windows queries.
+- Coalesce event-log refreshes while preserving the selected rows and scroll position.
+- Release completed polling cancellation resources promptly.
+- Clarify source responsibilities and document lifecycle, cleanup and failure handling.
+
 ## v1.4.1
 
 ### Changed

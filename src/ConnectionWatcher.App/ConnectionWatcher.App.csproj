@@ -13,9 +13,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\ConnectionWatcher.ico</ApplicationIcon>
     <SatelliteResourceLanguages>$(UiLanguages)</SatelliteResourceLanguages>
-    <Version>1.4.1</Version>
-    <AssemblyVersion>1.4.1.0</AssemblyVersion>
-    <FileVersion>1.4.1.0</FileVersion>
+    <Version>1.4.2</Version>
+    <AssemblyVersion>1.4.2.0</AssemblyVersion>
+    <FileVersion>1.4.2.0</FileVersion>
     <AssemblyTitle>SocketSight - $(ProductRole)</AssemblyTitle>
     <Product>SocketSight</Product>
     <Description>$(ProductRole). $(ProductTagline)</Description>

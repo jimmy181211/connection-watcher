@@ -1,32 +1,34 @@
 # SocketSight
 
-**Rule-based TCP connection monitoring for Windows. See the connections that matter.**
+SocketSight is a local Windows tool for monitoring TCP connections. It helps users inspect active connections and understand which applications and processes are related to them.
 
-[Privacy Policy](PRIVACY.md) · [Terms of Use](TERMS.md) · [User Guide](docs/User-Guide.md) · [Releases](https://github.com/jimmy181211/connection-watcher/releases)
+## Features
 
-SocketSight watches the Windows TCP connection table for rules you define. It records each matching connection once, keeps the event updated while it remains active, and can show a tray notice or local alert.
+- Rule-based local TCP connection monitoring
+- Configurable connection check intervals
+- Application and process context for detected connections
+- CSV event logging
+- A clear event log with detailed connection information
+- User-reviewed feedback through a pre-filled GitHub Issue
+- Manual update checking without automatic installation
 
-## Privacy by design
+## Project Status
 
-- No account, advertising, analytics, or cloud telemetry.
-- Rules, settings, connection events, and CSV logs stay on your computer.
-- Packet contents are never inspected.
-- GitHub is contacted only when you manually check for updates or open the feedback page.
-- Feedback is reviewed and submitted by you; logs and network records are not attached automatically.
+SocketSight is an ongoing personal project. The current release includes improvements to the interface, event logging, process information, and release workflow.
 
-Read the complete [Privacy Policy](PRIVACY.md) and [Terms of Use](TERMS.md) before distributing or using the software.
+See the [latest release](https://github.com/jimmy181211/connection-watcher/releases/latest) for the current version.
 
-## Important boundary
+## Privacy and Scope
 
-SocketSight is an observation aid, not antivirus software, a firewall, or a security verdict. A rule match does not prove that a computer is infected, and the absence of a match does not prove that it is secure.
+SocketSight is designed for local use. It does not automatically upload logs or install updates. Process information is based on what Windows can report at the time of detection, so attribution may not always be complete.
 
-## Documentation
+## Technology
 
-- [Project Overview](docs/Project-Overview.md)
-- [User Guide](docs/User-Guide.md)
-- [简体中文项目说明](docs/项目说明.md)
-- [简体中文使用说明](docs/使用说明.md)
+- C#
+- Windows desktop development
+- TCP connection monitoring
+- CSV-based event logging
 
-The installed app includes the project overview, user guide, Privacy Policy, and Terms of Use in its Help Center.
+## Project Website
 
-[Source structure and maintenance](docs/SOURCE_STRUCTURE.md)
+[gammaacc.co](https://gammaacc.co/)
